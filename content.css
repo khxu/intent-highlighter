@@ -102,11 +102,12 @@
 }
 
 /* Close button */
-#intent-hl-close {
+#intent-hl-close,
+#intent-hl-prev,
+#intent-hl-next {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 20px;
   line-height: 1;
   color: #9ca3af;
   padding: 2px 4px;
@@ -115,7 +116,24 @@
   transition: color 0.1s, background 0.1s;
 }
 
-#intent-hl-close:hover {
+#intent-hl-close {
+  font-size: 20px;
+}
+
+#intent-hl-prev,
+#intent-hl-next {
+  font-size: 12px;
+}
+
+#intent-hl-prev:disabled,
+#intent-hl-next:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+#intent-hl-close:hover,
+#intent-hl-prev:not(:disabled):hover,
+#intent-hl-next:not(:disabled):hover {
   color: #374151;
   background: #f3f4f6;
 }
@@ -126,6 +144,39 @@
   font-size: 11px;
   color: #9ca3af;
   border-top: 1px solid #f3f4f6;
+}
+
+/* Progress bar — visible during multi-chunk analysis */
+#intent-hl-progress-bar {
+  display: none;
+  height: 3px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+#intent-hl-progress-fill {
+  height: 100%;
+  width: 0;
+  background: #6366f1;
+  transition: width 0.3s ease;
+}
+
+/* Coverage / analysis info shown below the input */
+#intent-hl-coverage {
+  padding: 0 14px;
+  font-size: 11px;
+  color: #9ca3af;
+  min-height: 0;
+}
+
+#intent-hl-coverage:empty {
+  display: none;
+}
+
+/* Active highlight (the one currently navigated to) */
+mark.intent-hl-mark.intent-hl-active {
+  background-color: #fb923c !important;
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.6);
 }
 
 /* ============================================================
@@ -165,11 +216,15 @@ mark.intent-hl-mark {
     color: #9ca3af;
   }
 
-  #intent-hl-close {
+  #intent-hl-close,
+  #intent-hl-prev,
+  #intent-hl-next {
     color: #6b7280;
   }
 
-  #intent-hl-close:hover {
+  #intent-hl-close:hover,
+  #intent-hl-prev:not(:disabled):hover,
+  #intent-hl-next:not(:disabled):hover {
     color: #d1d5db;
     background: #374151;
   }
@@ -177,5 +232,13 @@ mark.intent-hl-mark {
   #intent-hl-hint {
     color: #6b7280;
     border-top-color: #374151;
+  }
+
+  #intent-hl-progress-bar {
+    background: #374151;
+  }
+
+  #intent-hl-coverage {
+    color: #6b7280;
   }
 }

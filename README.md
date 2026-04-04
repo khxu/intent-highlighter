@@ -60,13 +60,17 @@ Search**.
 
 ## How It Works
 
-1. When you trigger a search the extension extracts the visible text content
-   of the current page (up to 3,000 characters).
-2. The query and page text are sent to the local apfel server on
-   `localhost:11434`.
-3. Apple's on-device LLM identifies verbatim phrases that semantically match
+1. When you trigger a search the extension extracts all visible text content
+   from the current page.
+2. The text is split into overlapping chunks (~2,500 characters each) so even
+   long documents are fully analyzed. A progress bar and "Analyzing section
+   N of M" indicator show progress in real time.
+3. Each chunk is sent to the local apfel server on `localhost:11434`.
+   Apple's on-device LLM identifies verbatim phrases that semantically match
    your intent and returns them as JSON.
-4. The extension highlights those phrases directly in the page DOM.
+4. Matches are highlighted in the page DOM as each chunk completes — you see
+   results building up rather than waiting for the full scan.
+5. Use the ▲/▼ buttons (or keyboard) to navigate between highlights.
 
 All inference runs **100 % on-device** — your browsing data never leaves your
 machine.
@@ -81,8 +85,9 @@ machine.
 ## Limitations
 
 - Requires macOS 26+ with Apple Silicon and Apple Intelligence enabled.
-- Page text is currently capped at ~3,000 characters to fit within the LLM's
-  4,096-token context window; very long pages are truncated.
+- Long pages require multiple LLM calls (one per ~2,500-character chunk).
+  On-device inference is fast, but a 50,000-character document will need
+  ~22 calls. The progress bar shows where the scan is.
 - The extension is in early development; complex or heavily JavaScript-driven
   layouts may affect text extraction accuracy.
 
