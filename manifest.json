@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Intent Highlighter",
+  "version": "0.1.0",
+  "description": "Highlight page content based on search intent using an on-device LLM via apfel",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://localhost:11434/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "Intent Highlighter"
+  },
+  "commands": {
+    "toggle-intent-search": {
+      "suggested_key": {
+        "mac": "Command+Shift+F",
+        "default": "Ctrl+Shift+F"
+      },
+      "description": "Toggle intent search overlay"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

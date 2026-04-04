@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Intent Highlighter</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup-container">
+      <div class="popup-header">
+        <span class="popup-icon" aria-hidden="true">✦</span>
+        <h1>Intent Highlighter</h1>
+      </div>
+      <p class="popup-desc">
+        Highlight page content by search intent using an on-device LLM — no
+        cloud, no API keys.
+      </p>
+
+      <button id="open-search-btn">Open Intent Search</button>
+
+      <div class="popup-shortcuts">
+        <div class="popup-shortcut">
+          <kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd>
+          <span class="shortcut-label">on Mac</span>
+        </div>
+        <div class="popup-shortcut">
+          <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd>
+          <span class="shortcut-label">on Windows / Linux</span>
+        </div>
+      </div>
+
+      <div class="popup-footer">
+        <p>
+          Requires <a href="https://github.com/Arthur-Ficial/apfel" target="_blank" rel="noopener">apfel</a>
+          running locally:
+        </p>
+        <code>apfel --serve</code>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>
