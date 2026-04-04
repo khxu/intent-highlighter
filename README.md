@@ -23,32 +23,49 @@ page.
 
 ## Setup
 
-### 1 — Install and start apfel
-
-```bash
-brew tap Arthur-Ficial/tap
-brew install Arthur-Ficial/tap/apfel
-
-# Start the local LLM server (keep this running while using the extension)
-apfel --serve
-```
-
-apfel runs an OpenAI-compatible server at `http://localhost:11434` using
-Apple's on-device foundation model.
-
-### 2 — Load the extension in Chrome
+### 1 — Load the extension in Chrome
 
 1. Clone or download this repository.
 2. Open Chrome and navigate to `chrome://extensions/`.
 3. Enable **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the repository folder.
 5. The ✦ Intent Highlighter icon appears in your toolbar.
+6. Copy the extension's **ID** shown on the card (a string like
+   `kfffbfmhcbgodlefceggckbkbpgimgca`) — you'll need it for step 2.
+
+### 2 — Install and start apfel
+
+```bash
+brew tap Arthur-Ficial/tap
+brew install Arthur-Ficial/tap/apfel
+
+# Start the local LLM server (keep this running while using the extension)
+apfel --serve --allowed-origins "chrome-extension://<your-extension-id>"
+```
+
+Replace `<your-extension-id>` with the ID you copied in step 1. apfel runs
+an OpenAI-compatible server at `http://localhost:11434` using Apple's
+on-device foundation model.
+
+> **Why `--allowed-origins`?** The apfel server rejects cross-origin requests
+> by default. Chrome extensions send requests with the origin
+> `chrome-extension://<id>`, so the server must be told to allow it.
+
+### 3 — Set up the keyboard shortcut
+
+Chrome doesn't always enable the extension's suggested shortcut automatically.
+To assign or verify it:
+
+1. Navigate to `chrome://extensions/shortcuts`.
+2. Find **Intent Highlighter** → **Toggle intent search overlay**.
+3. Click the pencil icon and press **⌘⇧F** (Mac) or **Ctrl+Shift+F**
+   (Windows/Linux), or choose any shortcut you prefer.
 
 ## Usage
 
 1. Make sure `apfel --serve` is running in a terminal.
 2. Open any webpage.
-3. Press **⌘⇧F** (Mac) or **Ctrl+Shift+F** (Windows/Linux) to open the
+3. Press the keyboard shortcut you configured above to open the
    intent search overlay.
 4. Type what you're looking for, e.g. *"contact information"*,
    *"installation steps"*, *"known limitations"*.
