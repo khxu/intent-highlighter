@@ -4,6 +4,7 @@ const HIGHLIGHT_CLASS = 'intent-hl-mark';
 const OVERLAY_ID = 'intent-highlighter-overlay';
 
 let isSearching = false;
+let currentHighlightIndex = -1;
 
 // ---------------------------------------------------------------------------
 // Overlay lifecycle
@@ -37,9 +38,13 @@ function openOverlay() {
           aria-label="Intent search query"
         />
         <span id="intent-hl-status" aria-live="polite"></span>
+        <button id="intent-hl-prev" aria-label="Previous match" disabled>▲</button>
+        <button id="intent-hl-next" aria-label="Next match" disabled>▼</button>
         <button id="intent-hl-close" aria-label="Close intent search">&times;</button>
       </div>
-      <div id="intent-hl-hint">Press Enter to search · Esc to close</div>
+      <div id="intent-hl-progress-bar"><div id="intent-hl-progress-fill"></div></div>
+      <div id="intent-hl-coverage" aria-live="polite"></div>
+      <div id="intent-hl-hint">Press Enter to search · ▲▼ navigate · Esc to close</div>
     </div>
   `;
 
@@ -49,6 +54,8 @@ function openOverlay() {
   input.focus();
   input.addEventListener('keydown', handleInputKeydown);
   document.getElementById('intent-hl-close').addEventListener('click', closeOverlay);
+  document.getElementById('intent-hl-prev').addEventListener('click', () => navigateHighlight(-1));
+  document.getElementById('intent-hl-next').addEventListener('click', () => navigateHighlight(1));
 
   // Click outside the panel to dismiss
   overlay.addEventListener('mousedown', (e) => {
@@ -60,6 +67,7 @@ function closeOverlay() {
   document.getElementById(OVERLAY_ID)?.remove();
   clearHighlights();
   isSearching = false;
+  currentHighlightIndex = -1;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,6 +79,31 @@ function setStatus(text, state = '') {
   if (!el) return;
   el.textContent = text;
   el.dataset.state = state;
+}
+
+function setCoverage(text) {
+  const el = document.getElementById('intent-hl-coverage');
+  if (!el) return;
+  el.textContent = text;
+}
+
+function enableNavButtons(enabled) {
+  const prev = document.getElementById('intent-hl-prev');
+  const next = document.getElementById('intent-hl-next');
+  if (prev) prev.disabled = !enabled;
+  if (next) next.disabled = !enabled;
+}
+
+function setProgress(current, total) {
+  const bar = document.getElementById('intent-hl-progress-bar');
+  const fill = document.getElementById('intent-hl-progress-fill');
+  if (!bar || !fill) return;
+  if (total <= 1) {
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = 'block';
+  fill.style.width = `${Math.round((current / total) * 100)}%`;
 }
 
 // ---------------------------------------------------------------------------
@@ -90,36 +123,61 @@ function handleInputKeydown(e) {
 async function performSearch(query) {
   isSearching = true;
   clearHighlights();
+  currentHighlightIndex = -1;
+  setCoverage('');
+  setProgress(0, 0);
   setStatus('Thinking…', 'loading');
 
   const pageText = extractPageText();
 
   try {
+    // The background worker sends SEARCH_PROGRESS and SEARCH_CHUNK_MATCHES
+    // messages during processing — handled in the message listener below.
+    // This awaits the final aggregated response.
     const response = await chrome.runtime.sendMessage({
       type: 'INTENT_SEARCH',
       query,
       pageText,
     });
 
+    // Hide progress bar now that we're done
+    setProgress(0, 0);
+
     if (response.error) {
       setStatus('⚠ ' + response.error, 'error');
       return;
     }
 
-    const matches = response.matches ?? [];
-    if (matches.length === 0) {
-      setStatus('No matches found', 'empty');
-      return;
+    if (response.coverage) {
+      const cov = response.coverage;
+      const pct = cov.totalChars > 0
+        ? Math.round((cov.analyzedChars / cov.totalChars) * 100)
+        : 0;
+      const label = pct < 100
+        ? `Analyzed ${cov.analyzedChars.toLocaleString()} of ${cov.totalChars.toLocaleString()} chars (${pct}%)`
+        : `Analyzed full page (${cov.totalChars.toLocaleString()} chars)`;
+      setCoverage(label);
     }
 
-    const count = applyHighlights(matches);
-    if (count === 0) {
+    // Final highlight pass — applyHighlights skips already-highlighted
+    // phrases, so this just catches anything the incremental pass missed
+    const matches = response.matches ?? [];
+    const { highlighted, failed } = applyHighlights(matches);
+    const totalMarks = document.querySelectorAll(`.${HIGHLIGHT_CLASS}`).length;
+
+    if (totalMarks === 0) {
       setStatus('No matches found', 'empty');
     } else {
-      setStatus(`${count} match${count !== 1 ? 'es' : ''}`, 'success');
-      scrollToFirstHighlight();
+      let statusText = `${totalMarks} match${totalMarks !== 1 ? 'es' : ''}`;
+      if (failed > 0) {
+        statusText += ` (${failed} couldn't be highlighted)`;
+      }
+      setStatus(statusText, 'success');
+      enableNavButtons(true);
+      if (currentHighlightIndex < 0) navigateHighlight(1);
     }
   } catch {
+    setProgress(0, 0);
     setStatus('⚠ Cannot connect to apfel. Run: apfel --serve', 'error');
   } finally {
     isSearching = false;
@@ -133,7 +191,7 @@ async function performSearch(query) {
 /**
  * Walks the live DOM and collects visible text content, skipping scripts,
  * styles, hidden elements, and the extension's own overlay.
- * Truncated to 3000 characters to fit within the LLM context window.
+ * The background service worker handles chunking for long pages.
  */
 function extractPageText() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
@@ -159,7 +217,7 @@ function extractPageText() {
     const text = node.textContent.trim();
     if (text) parts.push(text);
   }
-  return parts.join(' ').replace(/\s+/g, ' ').substring(0, 3000);
+  return parts.join(' ').replace(/\s+/g, ' ');
 }
 
 // ---------------------------------------------------------------------------
@@ -177,13 +235,16 @@ function clearHighlights() {
 }
 
 function applyHighlights(matches) {
-  let total = 0;
+  let highlighted = 0;
+  let failed = 0;
   for (const phrase of matches) {
     if (typeof phrase === 'string' && phrase.trim().length >= 3) {
-      total += highlightPhrase(document.body, phrase.trim());
+      const result = highlightPhrase(document.body, phrase.trim());
+      highlighted += result.highlighted;
+      failed += result.failed;
     }
   }
-  return total;
+  return { highlighted, failed };
 }
 
 /**
@@ -192,7 +253,7 @@ function applyHighlights(matches) {
  */
 function highlightPhrase(root, phrase) {
   const phraseLower = phrase.toLowerCase().replace(/\s+/g, ' ');
-  if (!phraseLower) return 0;
+  if (!phraseLower) return { highlighted: 0, failed: 0 };
 
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
@@ -210,11 +271,14 @@ function highlightPhrase(root, phrase) {
   let node;
   while ((node = walker.nextNode())) textNodes.push(node);
 
-  let count = 0;
+  let highlighted = 0;
+  let failed = 0;
   for (const textNode of textNodes) {
-    count += highlightInNode(textNode, phraseLower);
+    const result = highlightInNode(textNode, phraseLower);
+    highlighted += result.highlighted;
+    failed += result.failed;
   }
-  return count;
+  return { highlighted, failed };
 }
 
 /**
@@ -235,8 +299,10 @@ function highlightInNode(textNode, phraseLower) {
     idx = found + phraseLower.length;
   }
 
-  if (positions.length === 0) return 0;
+  if (positions.length === 0) return { highlighted: 0, failed: 0 };
 
+  let highlighted = 0;
+  let failed = 0;
   for (let i = positions.length - 1; i >= 0; i--) {
     const start = positions[i];
     const end = start + phraseLower.length;
@@ -247,19 +313,34 @@ function highlightInNode(textNode, phraseLower) {
       const mark = document.createElement('mark');
       mark.className = HIGHLIGHT_CLASS;
       range.surroundContents(mark);
+      highlighted++;
     } catch {
-      // Skip if the range spans multiple nodes (e.g. already-wrapped text)
+      failed++;
     }
   }
 
-  return positions.length;
+  return { highlighted, failed };
 }
 
-function scrollToFirstHighlight() {
-  document.querySelector(`.${HIGHLIGHT_CLASS}`)?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center',
-  });
+function navigateHighlight(direction) {
+  const marks = document.querySelectorAll(`.${HIGHLIGHT_CLASS}`);
+  if (marks.length === 0) return;
+
+  // Remove active styling from current
+  marks.forEach((m) => m.classList.remove('intent-hl-active'));
+
+  currentHighlightIndex += direction;
+  if (currentHighlightIndex >= marks.length) currentHighlightIndex = 0;
+  if (currentHighlightIndex < 0) currentHighlightIndex = marks.length - 1;
+
+  const target = marks[currentHighlightIndex];
+  target.classList.add('intent-hl-active');
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  setStatus(
+    `${currentHighlightIndex + 1} of ${marks.length}`,
+    'success',
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -269,5 +350,26 @@ function scrollToFirstHighlight() {
 chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'TOGGLE_SEARCH') {
     toggleOverlay();
+  }
+
+  // Chunk-by-chunk progress from the background worker
+  if (message.type === 'SEARCH_PROGRESS') {
+    setStatus(`Analyzing section ${message.current} of ${message.total}…`, 'loading');
+    setProgress(message.current - 1, message.total);
+  }
+
+  // Incremental matches — highlight them as they arrive so the user
+  // sees results building up rather than waiting for the full scan
+  if (message.type === 'SEARCH_CHUNK_MATCHES') {
+    applyHighlights(message.matches);
+    const totalMarks = document.querySelectorAll(`.${HIGHLIGHT_CLASS}`).length;
+    if (totalMarks > 0) {
+      setStatus(
+        `${totalMarks} match${totalMarks !== 1 ? 'es' : ''} so far (section ${message.current}/${message.total})…`,
+        'loading',
+      );
+      enableNavButtons(true);
+    }
+    setProgress(message.current, message.total);
   }
 });

@@ -11,28 +11,79 @@ chrome.commands.onCommand.addListener(async (command) => {
 });
 
 // Handle messages from the content script
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'INTENT_SEARCH') {
-    searchWithIntent(message.query, message.pageText)
-      .then((matches) => sendResponse({ matches }))
+    const tabId = sender.tab?.id;
+    searchWithIntent(message.query, message.pageText, tabId)
+      .then((result) => sendResponse(result))
       .catch((err) => sendResponse({ error: err.message }));
     return true; // Keep the message channel open for the async response
   }
 });
 
-/**
- * Calls the apfel OpenAI-compatible API to identify text passages that match
- * the user's search intent. apfel wraps Apple's on-device FoundationModels
- * framework so all inference runs locally — no data leaves the machine.
- *
- * @param {string} query - The user's intent/search phrase
- * @param {string} pageText - Extracted visible text from the current page
- * @returns {Promise<string[]>} Array of verbatim text phrases to highlight
- */
-async function searchWithIntent(query, pageText) {
-  // Trim to stay within the model's 4096-token context window
-  const truncated = pageText.substring(0, 2500);
+const CHUNK_SIZE = 2500;
+const CHUNK_OVERLAP = 200;
 
+/**
+ * Splits page text into overlapping chunks and runs intent search on each,
+ * so long documents aren't silently truncated. Returns matches plus coverage
+ * metadata so the UI can tell the user how much of the page was analyzed.
+ */
+async function searchWithIntent(query, pageText, tabId) {
+  const totalChars = pageText.length;
+
+  const chunks = [];
+  for (let i = 0; i < pageText.length; i += CHUNK_SIZE - CHUNK_OVERLAP) {
+    chunks.push(pageText.substring(i, i + CHUNK_SIZE));
+  }
+
+  const allMatches = [];
+
+  for (let i = 0; i < chunks.length; i++) {
+    // Notify content script that we're starting this chunk
+    if (tabId) {
+      chrome.tabs.sendMessage(tabId, {
+        type: 'SEARCH_PROGRESS',
+        current: i + 1,
+        total: chunks.length,
+      }).catch(() => {});
+    }
+
+    const matches = await searchChunk(query, chunks[i]);
+
+    // Send newly-discovered matches so the content script can highlight
+    // them immediately rather than waiting for all chunks to finish
+    const newMatches = matches.filter((m) => !allMatches.includes(m));
+    if (newMatches.length > 0 && tabId) {
+      chrome.tabs.sendMessage(tabId, {
+        type: 'SEARCH_CHUNK_MATCHES',
+        matches: newMatches,
+        current: i + 1,
+        total: chunks.length,
+      }).catch(() => {});
+    }
+
+    allMatches.push(...matches);
+  }
+
+  const unique = [...new Set(allMatches)];
+
+  return {
+    matches: unique,
+    coverage: {
+      totalChars,
+      analyzedChars: Math.min(totalChars, chunks.length > 0
+        ? (chunks.length - 1) * (CHUNK_SIZE - CHUNK_OVERLAP) + chunks[chunks.length - 1].length
+        : 0),
+      chunks: chunks.length,
+    },
+  };
+}
+
+/**
+ * Runs a single intent search against one chunk of page text via apfel.
+ */
+async function searchChunk(query, chunkText) {
   const systemPrompt =
     'You are a precise text analysis assistant. When given a search intent and ' +
     'webpage text, you identify verbatim text passages from the webpage that match ' +
@@ -40,9 +91,9 @@ async function searchWithIntent(query, pageText) {
 
   const userPrompt =
     `Find text in the following webpage content that matches this search intent: "${query}"\n\n` +
-    `Webpage content:\n${truncated}\n\n` +
-    'Return a JSON object with a "matches" array containing 1–5 short, exact verbatim ' +
-    'phrases (5–80 characters each) from the content above that best match the intent. ' +
+    `Webpage content:\n${chunkText}\n\n` +
+    'Return a JSON object with a "matches" array containing 1–5 exact verbatim ' +
+    'phrases from the content above that best match the intent. ' +
     'Each phrase must appear exactly as written in the content.\n\n' +
     'Respond with ONLY this JSON format:\n{"matches": ["exact phrase 1", "exact phrase 2"]}';
 
@@ -67,14 +118,15 @@ async function searchWithIntent(query, pageText) {
   const data = await response.json();
   const content = data.choices?.[0]?.message?.content?.trim() ?? '';
 
-  // Extract the JSON object, handling potential markdown code-fence wrapping
   const jsonMatch = content.match(/\{[\s\S]*?\}/);
-  if (!jsonMatch) {
-    throw new Error('LLM returned an unexpected format — no JSON object found');
-  }
+  if (!jsonMatch) return [];
 
-  const parsed = JSON.parse(jsonMatch[0]);
-  return Array.isArray(parsed.matches)
-    ? parsed.matches.filter((m) => typeof m === 'string' && m.length > 0)
-    : [];
+  try {
+    const parsed = JSON.parse(jsonMatch[0]);
+    return Array.isArray(parsed.matches)
+      ? parsed.matches.filter((m) => typeof m === 'string' && m.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
 }
