@@ -228,6 +228,7 @@ function extractPageText() {
 // ---------------------------------------------------------------------------
 
 function clearHighlights() {
+  hideRationaleTooltip();
   document.querySelectorAll(`.${HIGHLIGHT_CLASS}`).forEach((mark) => {
     const parent = mark.parentNode;
     if (!parent) return;
@@ -240,9 +241,11 @@ function clearHighlights() {
 function applyHighlights(matches) {
   let highlighted = 0;
   let failed = 0;
-  for (const phrase of matches) {
-    if (typeof phrase === 'string' && phrase.trim().length >= 3) {
-      const result = highlightPhrase(document.body, phrase.trim());
+  for (const match of matches) {
+    const text = typeof match === 'string' ? match : match.text;
+    const rationale = typeof match === 'string' ? '' : (match.rationale || '');
+    if (typeof text === 'string' && text.trim().length >= 3) {
+      const result = highlightPhrase(document.body, text.trim(), rationale);
       highlighted += result.highlighted;
       failed += result.failed;
     }
@@ -254,7 +257,7 @@ function applyHighlights(matches) {
  * Finds all occurrences of `phrase` (case-insensitive) inside `root` text
  * nodes and wraps each in a <mark> element.
  */
-function highlightPhrase(root, phrase) {
+function highlightPhrase(root, phrase, rationale) {
   const phraseLower = phrase.toLowerCase().replace(/\s+/g, ' ');
   if (!phraseLower) return { highlighted: 0, failed: 0 };
 
@@ -277,7 +280,7 @@ function highlightPhrase(root, phrase) {
   let highlighted = 0;
   let failed = 0;
   for (const textNode of textNodes) {
-    const result = highlightInNode(textNode, phraseLower);
+    const result = highlightInNode(textNode, phraseLower, rationale);
     highlighted += result.highlighted;
     failed += result.failed;
   }
@@ -289,7 +292,7 @@ function highlightPhrase(root, phrase) {
  * processing positions in reverse order to preserve earlier indices after
  * the DOM is modified by surroundContents().
  */
-function highlightInNode(textNode, phraseLower) {
+function highlightInNode(textNode, phraseLower, rationale) {
   const text = textNode.textContent;
   const textLower = text.toLowerCase();
 
@@ -315,6 +318,11 @@ function highlightInNode(textNode, phraseLower) {
       range.setEnd(textNode, end);
       const mark = document.createElement('mark');
       mark.className = HIGHLIGHT_CLASS;
+      if (rationale) {
+        mark.dataset.rationale = rationale;
+        mark.addEventListener('mouseenter', showRationaleTooltip);
+        mark.addEventListener('mouseleave', hideRationaleTooltip);
+      }
       range.surroundContents(mark);
       highlighted++;
     } catch {
@@ -324,6 +332,51 @@ function highlightInNode(textNode, phraseLower) {
 
   return { highlighted, failed };
 }
+
+// ---------------------------------------------------------------------------
+// Rationale tooltip
+// ---------------------------------------------------------------------------
+
+const TOOLTIP_ID = 'intent-hl-rationale-tooltip';
+
+function showRationaleTooltip(e) {
+  hideRationaleTooltip();
+  const mark = e.currentTarget;
+  const rationale = mark.dataset.rationale;
+  if (!rationale) return;
+
+  const tooltip = document.createElement('div');
+  tooltip.id = TOOLTIP_ID;
+  tooltip.textContent = rationale;
+
+  document.body.appendChild(tooltip);
+
+  const rect = mark.getBoundingClientRect();
+  const tooltipRect = tooltip.getBoundingClientRect();
+
+  let top = rect.bottom + window.scrollY + 6;
+  let left = rect.left + window.scrollX + (rect.width / 2) - (tooltipRect.width / 2);
+
+  // Keep within viewport horizontally
+  left = Math.max(8, Math.min(left, window.innerWidth - tooltipRect.width - 8 + window.scrollX));
+
+  // If tooltip would go below viewport, show above the highlight
+  if (rect.bottom + tooltipRect.height + 6 > window.innerHeight) {
+    top = rect.top + window.scrollY - tooltipRect.height - 6;
+  }
+
+  tooltip.style.top = `${top}px`;
+  tooltip.style.left = `${left}px`;
+  tooltip.style.opacity = '1';
+}
+
+function hideRationaleTooltip() {
+  document.getElementById(TOOLTIP_ID)?.remove();
+}
+
+// ---------------------------------------------------------------------------
+// Highlight navigation
+// ---------------------------------------------------------------------------
 
 function navigateHighlight(direction) {
   const marks = document.querySelectorAll(`.${HIGHLIGHT_CLASS}`);

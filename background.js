@@ -38,6 +38,7 @@ async function searchWithIntent(query, pageText, tabId) {
   }
 
   const allMatches = [];
+  const seenTexts = new Set();
 
   for (let i = 0; i < chunks.length; i++) {
     // Notify content script that we're starting this chunk
@@ -53,7 +54,7 @@ async function searchWithIntent(query, pageText, tabId) {
 
     // Send newly-discovered matches so the content script can highlight
     // them immediately rather than waiting for all chunks to finish
-    const newMatches = matches.filter((m) => !allMatches.includes(m));
+    const newMatches = matches.filter((m) => !seenTexts.has(m.text));
     if (newMatches.length > 0 && tabId) {
       chrome.tabs.sendMessage(tabId, {
         type: 'SEARCH_CHUNK_MATCHES',
@@ -63,13 +64,16 @@ async function searchWithIntent(query, pageText, tabId) {
       }).catch(() => {});
     }
 
-    allMatches.push(...matches);
+    for (const m of matches) {
+      if (!seenTexts.has(m.text)) {
+        seenTexts.add(m.text);
+        allMatches.push(m);
+      }
+    }
   }
 
-  const unique = [...new Set(allMatches)];
-
   return {
-    matches: unique,
+    matches: allMatches,
     coverage: {
       totalChars,
       analyzedChars: Math.min(totalChars, chunks.length > 0
@@ -92,10 +96,13 @@ async function searchChunk(query, chunkText) {
   const userPrompt =
     `Find text in the following webpage content that matches this search intent: "${query}"\n\n` +
     `Webpage content:\n${chunkText}\n\n` +
-    'Return a JSON object with a "matches" array containing 1–5 exact verbatim ' +
-    'phrases from the content above that best match the intent. ' +
-    'Each phrase must appear exactly as written in the content.\n\n' +
-    'Respond with ONLY this JSON format:\n{"matches": ["exact phrase 1", "exact phrase 2"]}';
+    'Return a JSON object with a "matches" array containing 1–5 objects. ' +
+    'Each object has "text" (an exact verbatim phrase from the content above) ' +
+    'and "rationale" (one sentence explaining why this text matches the intent). ' +
+    'Each "text" value must appear exactly as written in the content.\n\n' +
+    'Respond with ONLY this JSON format:\n' +
+    '{"matches": [{"text": "exact phrase 1", "rationale": "Why it matches."}, ' +
+    '{"text": "exact phrase 2", "rationale": "Why it matches."}]}';
 
   const response = await fetch('http://localhost:11434/v1/chat/completions', {
     method: 'POST',
@@ -106,7 +113,7 @@ async function searchChunk(query, chunkText) {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-      max_tokens: 500,
+      max_tokens: 800,
     }),
   });
 
@@ -118,14 +125,18 @@ async function searchChunk(query, chunkText) {
   const data = await response.json();
   const content = data.choices?.[0]?.message?.content?.trim() ?? '';
 
-  const jsonMatch = content.match(/\{[\s\S]*?\}/);
+  const jsonMatch = content.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return [];
 
   try {
     const parsed = JSON.parse(jsonMatch[0]);
-    return Array.isArray(parsed.matches)
-      ? parsed.matches.filter((m) => typeof m === 'string' && m.length > 0)
-      : [];
+    if (!Array.isArray(parsed.matches)) return [];
+    return parsed.matches
+      .filter((m) => {
+        if (typeof m === 'string') return m.length > 0;
+        return typeof m === 'object' && m !== null && typeof m.text === 'string' && m.text.length > 0;
+      })
+      .map((m) => (typeof m === 'string' ? { text: m, rationale: '' } : { text: m.text, rationale: m.rationale || '' }));
   } catch {
     return [];
   }
