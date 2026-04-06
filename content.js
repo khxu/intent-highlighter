@@ -178,7 +178,10 @@ async function performSearch(query) {
     }
   } catch {
     setProgress(0, 0);
-    setStatus('⚠ Cannot connect to apfel. Run: apfel --serve', 'error');
+    setStatus(
+      `⚠ Cannot connect to apfel. Run: apfel --serve --allowed-origins "chrome-extension://${chrome.runtime.id}"`,
+      'error',
+    );
   } finally {
     isSearching = false;
   }

@@ -17,6 +17,11 @@
         cloud, no API keys.
       </p>
 
+      <div id="server-status" class="server-status" hidden>
+        <p class="server-status-msg">⚠ Cannot reach apfel server. Start it with:</p>
+        <code id="server-status-cmd"></code>
+      </div>
+
       <button id="open-search-btn">Open Intent Search</button>
 
       <div class="popup-shortcuts">
@@ -35,7 +40,7 @@
           Requires <a href="https://github.com/Arthur-Ficial/apfel" target="_blank" rel="noopener">apfel</a>
           running locally:
         </p>
-        <code>apfel --serve</code>
+        <code id="footer-cmd">apfel --serve</code>
       </div>
     </div>
     <script src="popup.js"></script>
