@@ -51,6 +51,28 @@ h1 {
   margin-bottom: 14px;
 }
 
+/* Server-down warning banner */
+.server-status {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+.server-status-msg {
+  font-size: 12px;
+  font-weight: 500;
+  color: #92400e;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.server-status code {
+  font-size: 11px;
+  word-break: break-all;
+}
+
 /* Primary action button */
 #open-search-btn {
   display: block;

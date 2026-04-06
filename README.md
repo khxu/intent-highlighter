@@ -108,6 +108,18 @@ machine.
 - The extension is in early development; complex or heavily JavaScript-driven
   layouts may affect text extraction accuracy.
 
+## Updating the Extension
+
+After pulling new changes or editing files locally:
+
+1. Open `chrome://extensions/`.
+2. Find **Intent Highlighter** and click the **⟳** (reload) button on its card.
+3. Reload any open tabs where you want to use the updated extension.
+
+> **Tip:** The popup and background service worker pick up changes on reload.
+> Content scripts, however, are only re-injected when a page is refreshed — so
+> always reload the target tab after updating.
+
 ## Project Structure
 
 ```
