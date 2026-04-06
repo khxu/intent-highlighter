@@ -191,6 +191,32 @@ mark.intent-hl-mark {
   box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.5);
 }
 
+mark.intent-hl-mark[data-rationale] {
+  cursor: help;
+}
+
+/* Rationale tooltip shown on hover */
+#intent-hl-rationale-tooltip {
+  position: absolute;
+  z-index: 2147483647;
+  max-width: 320px;
+  padding: 8px 12px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #1f2937;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.12),
+    0 1px 4px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
 /* ============================================================
    Dark-mode overrides
    ============================================================ */
@@ -240,5 +266,14 @@ mark.intent-hl-mark {
 
   #intent-hl-coverage {
     color: #6b7280;
+  }
+
+  #intent-hl-rationale-tooltip {
+    background: #1f2937;
+    color: #e5e7eb;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.4),
+      0 1px 4px rgba(0, 0, 0, 0.3);
   }
 }
