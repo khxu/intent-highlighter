@@ -19,7 +19,10 @@
 
       <div id="server-status" class="server-status" hidden>
         <p class="server-status-msg">⚠ Cannot reach apfel server. Start it with:</p>
-        <code id="server-status-cmd"></code>
+        <div class="command-row">
+          <code id="server-status-cmd"></code>
+          <button id="copy-server-cmd" class="copy-cmd-btn" type="button">Copy</button>
+        </div>
       </div>
 
       <button id="open-search-btn">Open Intent Search</button>
@@ -40,7 +43,10 @@
           Requires <a href="https://github.com/Arthur-Ficial/apfel" target="_blank" rel="noopener">apfel</a>
           running locally:
         </p>
-        <code id="footer-cmd">apfel --serve</code>
+        <div class="command-row">
+          <code id="footer-cmd">apfel --serve</code>
+          <button id="copy-footer-cmd" class="copy-cmd-btn" type="button">Copy</button>
+        </div>
       </div>
     </div>
     <script src="popup.js"></script>

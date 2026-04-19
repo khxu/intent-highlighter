@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Intent Highlighter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Highlight page content based on search intent using an on-device LLM via apfel",
   "permissions": [
     "activeTab",
