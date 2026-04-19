@@ -6,6 +6,33 @@ const apfelCommand =
 // Populate the footer command with the real extension ID
 document.getElementById('footer-cmd').textContent = apfelCommand;
 
+async function copyCommand(button) {
+  const originalLabel = button.textContent;
+
+  try {
+    await navigator.clipboard.writeText(apfelCommand);
+    button.textContent = 'Copied!';
+  } catch {
+    const fallbackInput = document.createElement('textarea');
+    fallbackInput.value = apfelCommand;
+    document.body.appendChild(fallbackInput);
+    fallbackInput.select();
+    document.execCommand('copy');
+    fallbackInput.remove();
+    button.textContent = 'Copied!';
+  }
+
+  button.disabled = true;
+  window.setTimeout(() => {
+    button.textContent = originalLabel;
+    button.disabled = false;
+  }, 1200);
+}
+
+document.querySelectorAll('.copy-cmd-btn').forEach((button) => {
+  button.addEventListener('click', () => copyCommand(button));
+});
+
 // Check whether the apfel server is reachable
 (async () => {
   try {
