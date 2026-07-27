@@ -23,6 +23,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 const CHUNK_SIZE = 2500;
 const CHUNK_OVERLAP = 200;
+const DEFAULT_SETTINGS = {
+  provider: 'apfel',
+  copilotModel: '',
+};
+
+async function getProviderSettings() {
+  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  return {
+    provider: stored.provider === 'copilot' ? 'copilot' : 'apfel',
+    copilotModel: typeof stored.copilotModel === 'string' ? stored.copilotModel : '',
+  };
+}
 
 /**
  * Splits page text into overlapping chunks and runs intent search on each,
@@ -30,6 +42,11 @@ const CHUNK_OVERLAP = 200;
  * metadata so the UI can tell the user how much of the page was analyzed.
  */
 async function searchWithIntent(query, pageText, tabId) {
+  const settings = await getProviderSettings();
+  if (settings.provider === 'copilot' && !settings.copilotModel) {
+    throw new Error('Select a GitHub Copilot model in the extension popup first.');
+  }
+
   const totalChars = pageText.length;
 
   const chunks = [];
@@ -50,7 +67,7 @@ async function searchWithIntent(query, pageText, tabId) {
       }).catch(() => {});
     }
 
-    const matches = await searchChunk(query, chunks[i]);
+    const matches = await searchChunk(query, chunks[i], settings);
 
     // Send newly-discovered matches so the content script can highlight
     // them immediately rather than waiting for all chunks to finish
@@ -85,9 +102,9 @@ async function searchWithIntent(query, pageText, tabId) {
 }
 
 /**
- * Runs a single intent search against one chunk of page text via apfel.
+ * Runs a single intent search against one chunk using the selected provider.
  */
-async function searchChunk(query, chunkText) {
+async function searchChunk(query, chunkText, settings) {
   const systemPrompt =
     'You are a precise text analysis assistant. When given a search intent and ' +
     'webpage text, you identify verbatim text passages from the webpage that match ' +
@@ -104,26 +121,50 @@ async function searchChunk(query, chunkText) {
     '{"matches": [{"text": "exact phrase 1", "rationale": "Why it matches."}, ' +
     '{"text": "exact phrase 2", "rationale": "Why it matches."}]}';
 
-  const response = await fetch('http://localhost:11434/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'apple-foundationmodel',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      max_tokens: 800,
-    }),
-  });
+  let response;
+  if (settings.provider === 'copilot') {
+    response = await fetch('http://127.0.0.1:3030/intent-search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: settings.copilotModel,
+        query,
+        pageText: chunkText,
+      }),
+    });
+  } else {
+    response = await fetch('http://localhost:11434/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'apple-foundationmodel',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 800,
+      }),
+    });
+  }
 
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error(`apfel server responded with ${response.status}${body ? ': ' + body : ''}`);
+    const providerName = settings.provider === 'copilot'
+      ? 'Copilot companion server'
+      : 'apfel server';
+    let detail = body;
+    try {
+      detail = JSON.parse(body).error || body;
+    } catch {
+      // Keep non-JSON server responses intact.
+    }
+    throw new Error(`${providerName} responded with ${response.status}${detail ? ': ' + detail : ''}`);
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content?.trim() ?? '';
+  const content = settings.provider === 'copilot'
+    ? data.content?.trim() ?? ''
+    : data.choices?.[0]?.message?.content?.trim() ?? '';
 
   const jsonMatch = content.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return [];
