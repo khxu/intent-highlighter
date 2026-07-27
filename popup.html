@@ -13,15 +13,34 @@
         <h1>Intent Highlighter</h1>
       </div>
       <p class="popup-desc">
-        Highlight page content by search intent using an on-device LLM — no
-        cloud, no API keys.
+        Highlight page content by search intent with your preferred model
+        provider.
       </p>
 
+      <div class="popup-settings">
+        <label for="provider-select">Model provider</label>
+        <select id="provider-select">
+          <option value="apfel">apfel (on-device)</option>
+          <option value="copilot">GitHub Copilot</option>
+        </select>
+
+        <div id="copilot-model-field" hidden>
+          <div class="field-heading">
+            <label for="copilot-model-select">Copilot model</label>
+            <button id="refresh-models-btn" type="button">Refresh</button>
+          </div>
+          <select id="copilot-model-select" disabled>
+            <option value="">Start the server to load models</option>
+          </select>
+          <p id="model-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
       <div id="server-status" class="server-status" hidden>
-        <p class="server-status-msg">⚠ Cannot reach apfel server. Start it with:</p>
+        <p id="server-status-msg" class="server-status-msg"></p>
         <div class="command-row">
           <code id="server-status-cmd"></code>
-          <button id="copy-server-cmd" class="copy-cmd-btn" type="button">Copy</button>
+          <button class="copy-cmd-btn" data-target="server-status-cmd" type="button">Copy</button>
         </div>
       </div>
 
@@ -39,13 +58,23 @@
       </div>
 
       <div class="popup-footer">
-        <p>
-          Requires <a href="https://github.com/Arthur-Ficial/apfel" target="_blank" rel="noopener">apfel</a>
-          running locally:
-        </p>
-        <div class="command-row">
-          <code id="footer-cmd">apfel --serve</code>
-          <button id="copy-footer-cmd" class="copy-cmd-btn" type="button">Copy</button>
+        <div id="apfel-instructions">
+          <p>
+            Requires <a href="https://github.com/Arthur-Ficial/apfel" target="_blank" rel="noopener">apfel</a>
+            running locally:
+          </p>
+          <div class="command-row">
+            <code id="apfel-footer-cmd"></code>
+            <button class="copy-cmd-btn" data-target="apfel-footer-cmd" type="button">Copy</button>
+          </div>
+        </div>
+        <div id="copilot-instructions" hidden>
+          <p>Requires the repository's Copilot companion server:</p>
+          <div class="command-row">
+            <code id="copilot-footer-cmd">npm run copilot-server</code>
+            <button class="copy-cmd-btn" data-target="copilot-footer-cmd" type="button">Copy</button>
+          </div>
+          <p class="privacy-note">Page text is sent to the selected Copilot model.</p>
         </div>
       </div>
     </div>

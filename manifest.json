@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Intent Highlighter",
-  "version": "0.1.1",
-  "description": "Highlight page content based on search intent using an on-device LLM via apfel",
+  "version": "0.2.0",
+  "description": "Highlight page content by intent using a local model or GitHub Copilot",
   "permissions": [
     "activeTab",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
-    "http://localhost:11434/*"
+    "http://localhost:11434/*",
+    "http://127.0.0.1:3030/*"
   ],
   "background": {
     "service_worker": "background.js"

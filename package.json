@@ -1,0 +1,17 @@
+{
+  "name": "intent-highlighter",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Intent-based page search with selectable local or GitHub Copilot models",
+  "scripts": {
+    "copilot-server": "node server/copilot-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@github/copilot-sdk": "^1.0.8"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

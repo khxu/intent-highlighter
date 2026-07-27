@@ -13,7 +13,7 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
-  width: 280px;
+  width: 320px;
   color: #111827;
   background: #ffffff;
   -webkit-font-smoothing: antialiased;
@@ -101,6 +101,67 @@ h1 {
   cursor: default;
 }
 
+.popup-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.popup-settings label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.popup-settings select {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-size: 12px;
+}
+
+.popup-settings select:focus {
+  border-color: #6366f1;
+  outline: 2px solid #e0e7ff;
+}
+
+#copilot-model-field {
+  margin-top: 4px;
+}
+
+.field-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+#refresh-models-btn {
+  border: none;
+  background: transparent;
+  color: #6366f1;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+#refresh-models-btn:disabled {
+  color: #9ca3af;
+  cursor: default;
+}
+
+#model-status {
+  min-height: 16px;
+  margin-top: 4px;
+  color: #6b7280;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 /* Primary action button */
 #open-search-btn {
   display: block;
@@ -157,7 +218,7 @@ kbd {
   line-height: 1.5;
 }
 
-/* Footer with apfel instructions */
+/* Provider instructions */
 .popup-footer {
   margin-top: 14px;
   padding-top: 12px;
@@ -169,6 +230,12 @@ kbd {
 .popup-footer p {
   margin-bottom: 5px;
   line-height: 1.4;
+}
+
+.popup-footer .privacy-note {
+  margin-top: 6px;
+  margin-bottom: 0;
+  color: #92400e;
 }
 
 .popup-footer a {

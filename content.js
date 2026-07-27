@@ -143,7 +143,7 @@ async function performSearch(query) {
     // Hide progress bar now that we're done
     setProgress(0, 0);
 
-    if (response.error) {
+    if (response?.error) {
       setStatus('⚠ ' + response.error, 'error');
       return;
     }
@@ -178,10 +178,7 @@ async function performSearch(query) {
     }
   } catch {
     setProgress(0, 0);
-    setStatus(
-      `⚠ Cannot connect to apfel. Run: apfel --serve --allowed-origins "chrome-extension://${chrome.runtime.id}"`,
-      'error',
-    );
+    setStatus('⚠ Model provider unavailable. Check the extension popup.', 'error');
   } finally {
     isSearching = false;
   }
